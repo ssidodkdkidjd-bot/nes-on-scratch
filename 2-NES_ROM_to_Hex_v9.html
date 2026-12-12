@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NES ROM to hex for Scratch</title>
+<style>
+:root{color-scheme:light;--ink:#14223a;--muted:#455874;--blue:#174f9a;--line:#cbd7e6;--paper:#fff;--wash:#eef3fa}
+*{box-sizing:border-box}body{margin:0;padding:clamp(14px,4vw,44px) 12px;background:var(--wash);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+main{max-width:720px;margin:auto;padding:clamp(16px,5vw,34px);background:var(--paper);border:1px solid var(--line);border-radius:15px}header{border-bottom:1px solid var(--line);padding-bottom:16px;margin-bottom:18px}header p{margin-bottom:0;color:var(--muted)}.eyebrow{font-size:12px;font-weight:750;letter-spacing:.1em;color:var(--blue);text-transform:uppercase;margin:0 0 4px}h1{font-size:clamp(25px,6vw,34px);line-height:1.14;margin:0}label{font-weight:700}
+input{display:block;width:100%;margin:8px 0 10px;font:inherit}button{background:var(--blue);color:white;padding:9px 14px;border:1px solid var(--blue);border-radius:8px;font:inherit;cursor:pointer}button.secondary{background:white;color:var(--blue)}button:disabled{opacity:.5;cursor:default}.actions{display:flex;gap:8px;flex-wrap:wrap;margin:9px 0}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;padding:12px;background:var(--wash);border-radius:8px;margin:0 0 16px}.stats[hidden]{display:none}.stats div{min-width:0}.stats dt{font-size:12px;font-weight:700;color:var(--muted)}.stats dd{font-weight:650;margin:0;overflow-wrap:anywhere}textarea{width:100%;min-height:88px;padding:9px;border:1px solid var(--line);border-radius:8px;font:13px/1.4 ui-monospace,monospace;resize:vertical}#status{min-height:25px;margin:0 0 12px;color:var(--muted)}#status.bad{color:#a22222}details{border-top:1px solid var(--line);margin-top:14px;padding-top:13px;font-size:14px;color:var(--muted)}summary{font-weight:700;cursor:pointer}code{overflow-wrap:anywhere}
+</style></head><body><main>
+<header><div class="eyebrow">NES on Scratch · Converter v9</div><h1>NES ROM to hex</h1><p>Convert a local <code>.nes</code> file for the Scratch loader. No uploads or internet connection needed.</p></header>
+<label for="file">1. Pick a ROM</label><input type="file" accept=".nes,application/octet-stream" id="file">
+<p id="status" role="status" aria-live="polite">Waiting for a ROM.</p>
+<dl class="stats" id="stats" hidden></dl>
+<label for="result">2. Copy and paste the hex into Loader v17</label>
+<div class="actions"><button type="button" id="copy" disabled>Copy hex</button><button type="button" class="secondary" id="download" disabled>Download hex text</button></div>
+<textarea id="result" aria-label="ROM hex" rows="4" readonly spellcheck="false"></textarea>
+<details><summary>Supported mappers and limits</summary><p>For Loader v17: 66 supported mapper IDs: 0, 1, 2, 3, 4, 7, 9, 10, 11, 13, 15, 16, 18, 19, 21, 22, 23, 24, 25, 26, 30, 32, 33, 34, 37, 38, 44, 45, 46, 47, 58, 61, 65, 66, 69, 70, 71, 72, 73, 75, 76, 78, 79, 85, 87, 88, 89, 92, 93, 94, 97, 101, 107, 113, 133, 140, 145, 146, 152, 154, 177, 180, 184, 206, 232, 241. Common boards only; mapper support does not guarantee every game runs. MMC2/MMC4 graphics timing is approximate. Mapper 65/69 interrupts are timed at CPU instruction boundaries. Sunsoft 5B plays with sample-based timing. Jaleco and educational speech chips, battery saves and UNROM 512 flash saving are not supported. VRC6, VRC7 and Namco 163 expansion audio are not emulated; their games run without those extra voices. Bandai FCG EEPROM saves are not kept, mapper 73 needs a CHR-RAM cartridge, and mapper 19 nametable banking is approximated with standard mirroring modes. Mapper 133 is the Sachen 72008 variant; mapper 177 uses a single 8 KiB work RAM bank. Mappers 37, 44, 45 and 47 are MMC3 multicarts; mapper 45 uses the four sequential outer bank registers at $6000. The loader is tested with NTSC timing. Save your project to keep the game list. Do not share project files that contain your ROMs.</p>
+</details>
+</main><script>
+'use strict';
+const MAX=1024*1024, MAPPERS=[0, 1, 2, 3, 4, 7, 9, 10, 11, 13, 15, 16, 18, 19, 21, 22, 23, 24, 25, 26, 30, 32, 33, 34, 37, 38, 44, 45, 46, 47, 58, 61, 65, 66, 69, 70, 71, 72, 73, 75, 76, 78, 79, 85, 87, 88, 89, 92, 93, 94, 97, 101, 107, 113, 133, 140, 145, 146, 152, 154, 177, 180, 184, 206, 232, 241];
+const $=id=>document.getElementById(id), selected=$('file'), status=$('status'), result=$('result'), copy=$('copy'), download=$('download'), stats=$('stats');
+const hex=Array.from({length:256},(_,i)=>i.toString(16).padStart(2,'0'));
+function show(message,error=false){status.textContent=message;status.classList.toggle('bad',error);}
+function readHeader(b){
+ if(b.length<16||b[0]!==78||b[1]!==69||b[2]!==83||b[3]!==26)throw Error('This is not an uncompressed .nes file with an iNES header.');
+ const nes2=(b[7]&12)===8;
+ const junk=b[12]+b[13]+b[14]+b[15]!==0;
+ const mapper=(b[6]>>4)|((nes2||!junk)?(b[7]&240):0);
+ const sub=b[8]>>4;
+ if(nes2&&((b[8]&15)!==0||b[9]!==0||(b[7]&3)!==0||(sub!==0&&![33, 34, 49, 50, 113, 114, 177, 178, 545, 546, 1137, 481, 482, 483, 484, 3297, 3713, 513, 1249, 1251, 977, 337, 338, 369, 370, 371, 401, 402, 403, 260, 261, 306, 307, 308, 309].includes(mapper*16+sub))))throw Error('This NES 2.0 submapper, console, or extended ROM size is not supported.');
+ if(!b[4])throw Error('Invalid ROM: no PRG data.');
+ if(!MAPPERS.includes(mapper))throw Error(`Unsupported mapper ${mapper}.`);
+ if(mapper===4&&(b[4]>32||b[5]>32))throw Error('This mapper 4 image exceeds standard MMC3 bank sizes.');
+ if(mapper===13&&b[5]!==0)throw Error('Mapper 13 needs a CHR-RAM cartridge.');
+ if(mapper===1&&b[4]>16)throw Error('This large MMC1 board needs extended banking, which is not supported.');
+ if((mapper===9||mapper===10)&&(!b[5]||b[5]>16||b[4]>16||(mapper===9&&(b[4]<2||b[4]>8))))throw Error('Unsupported MMC2/MMC4 PRG or CHR size.');
+ if(mapper===30&&(b[4]>32||b[5]||(nes2&&sub===2&&(b[6]&2))))throw Error('Unsupported UNROM 512 ROM size or battery flag.');
+ if(mapper===206&&(b[4]>8||b[5]>8||!b[5]||b[4]<2||(nes2&&sub===1&&b[4]!==2)))throw Error('Unsupported DxROM PRG or CHR size.');
+ const limits={32: [16, 32, 1], 33: [32, 64, 1], 65: [32, 32, 1], 69: [32, 32, 0], 70: [16, 16, 1], 78: [8, 16, 1], 88: [8, 16, 1], 89: [8, 16, 1], 93: [8, 0, 0], 97: [32, 1, 0], 152: [8, 16, 1], 154: [8, 16, 1],15:[64,0,0],38:[8,4,1],46:[64,128,1],58:[8,8,1],61:[32,32,0],72:[8,16,1],92:[16,16,1],101:[2,128,1],107:[128,256,1],133:[4,4,1],145:[2,2,1],177:[64,1,0],241:[64,1,0],16:[16,32,0],18:[32,32,0],19:[32,32,0],21:[32,64,0],22:[32,32,0],23:[32,64,0],24:[16,32,0],25:[32,64,0],26:[16,32,0],73:[8,0,0],76:[8,16,0],85:[32,32,0],37:[16,32,0],44:[32,64,0],45:[64,64,0],47:[16,32,0]};
+ const size=limits[mapper];
+ if(size&&(b[4]>size[0]||b[5]>size[1]||b[5]<size[2]))throw Error(`Unsupported PRG or CHR layout for mapper ${mapper}.`);
+ if(mapper===61&&b[5]>16&&!(nes2&&sub===1))throw Error('Mapper 61 needs NES 2.0 submapper 1 for over 128 KiB CHR.');
+ if((mapper===177||mapper===241)&&nes2&&((b[10]&15)>7||(b[10]>>4)>7||((b[10]&15)&&(b[10]>>4))))throw Error('This board supports one 8 KiB work RAM bank.');
+ if(mapper===69&&nes2&&((b[10]&15)>7||(b[10]>>4)>7||((b[10]&15)&&(b[10]>>4))||(b[11]&15)>7||(b[11]>>4)||(b[5]&&(b[11]&15))))throw Error('Mapper 69 supports up to 8 KiB of work RAM and either CHR ROM or up to 8 KiB of CHR RAM.');
+ const expected=16+((b[6]&4)?512:0)+b[4]*16384+b[5]*8192;
+ if(b.length<expected)throw Error(`The ROM is cut off. Expected at least ${expected} bytes.`);
+ return {mapper, nes2, sub, prg:b[4]*16, chr:b[5]*8, trainer:!!(b[6]&4), battery:!!(b[6]&2), trailing:b.length-expected};
+}
+let selection=0, fileName='rom';
+function renderStats(h){
+ const rows=[['Header',h.nes2?'NES 2.0':'iNES'],['Mapper',h.nes2?`${h.mapper} / sub ${h.sub}`:h.mapper],['PRG ROM',`${h.prg} KiB`],['CHR ROM',h.chr?`${h.chr} KiB`:'None (CHR RAM)']];
+ if(h.trainer)rows.push(['Trainer','512 bytes']);
+ if(h.battery)rows.push(['Battery flag','Set (no save persistence)']);
+ if(h.trailing)rows.push(['Trailing bytes',h.trailing.toLocaleString('en')]);
+ for(const [name,value] of rows){const row=document.createElement('div'), dt=document.createElement('dt'), dd=document.createElement('dd');dt.textContent=name;dd.textContent=value;row.append(dt,dd);stats.append(row);}
+ stats.hidden=false;
+}
+selected.addEventListener('change',async()=>{
+ const f=selected.files[0], ticket=++selection; result.value='';copy.disabled=true;download.disabled=true;stats.replaceChildren();stats.hidden=true;
+ if(!f){show('Waiting for a ROM.');return;}
+ if(f.size>MAX){show('This ROM exceeds the 1 MiB loader limit.',true);return;}
+ try{
+  const bytes=new Uint8Array(await f.arrayBuffer());if(ticket!==selection)return;
+  const header=readHeader(bytes);
+  fileName=f.name.replace(/\.nes$/i, '') || 'rom';
+  renderStats(header);
+  result.value=Array.from(bytes,n=>hex[n]).join('');copy.disabled=false;download.disabled=false;
+  show(`Ready to copy. Mapper ${header.mapper}, ${bytes.length.toLocaleString('en')} bytes.`);
+ }catch(e){if(ticket===selection)show(e.message,true);}
+});
+download.addEventListener('click',()=>{
+ if(!result.value)return;
+ const a=document.createElement('a');
+ const url=URL.createObjectURL(new Blob([result.value],{type:'text/plain;charset=utf-8'}));
+ a.href=url;a.download=`${fileName}.hex.txt`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+});
+copy.addEventListener('click',async()=>{
+ const text=result.value;
+ try{await navigator.clipboard.writeText(text);if(result.value===text)show('Copied. Paste the hex in Scratch or TurboWarp.');}
+ catch(e){if(result.value!==text)return;result.focus();result.select();show(document.execCommand('copy')?'Copied. Paste the hex in Scratch or TurboWarp.':'Hex selected. Use Ctrl+C or Command+C to copy it.');}
+});
+</script></body></html>
