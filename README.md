@@ -1,4 +1,4 @@
-# NES on Scratch: Loader v16
+# NES on Scratch: Loader v17
 
 An editable NES emulator built from standard Scratch blocks and the built-in Pen extension. Open the `.sb3` in Scratch or TurboWarp. TurboWarp is recommended for better speed and sound.
 
@@ -6,8 +6,8 @@ An editable NES emulator built from standard Scratch blocks and the built-in Pen
 
 ## Play
 
-1. Open `NES_in_Scratch_loader_v16.sb3` in Scratch or TurboWarp and click the green flag.
-2. Open `NES_ROM_to_Hex_v8.html` in a browser. Select your own uncompressed `.nes` file (up to 1 MiB). Copy the hex or download it as a text file. The converter runs offline and does not upload anything.
+1. Open `NES_in_Scratch_loader_v17.sb3` in Scratch or TurboWarp and click the green flag.
+2. Open `NES_ROM_to_Hex_v9.html` in a browser. Select your own uncompressed `.nes` file (up to 1 MiB). Copy the hex or download it as a text file. The converter runs offline and does not upload anything.
 3. Name the game, paste the hex into the loader, and press Enter. The download starts with an empty library. Keep the old `.sb3` and re-add your ROMs when upgrading.
 4. Save the `.sb3` after changing the library. Don't share a saved project that contains your ROMs.
 
@@ -36,7 +36,7 @@ The library shows `*` beside entries with a battery save. Type **H** for save in
 
 Standard iNES MMC1 and MMC3 cartridges (mappers 1 and 4) with the battery bit set can keep up to 8 KiB of game save data per library entry. Use the game's own save option, press **M** and release it to return to the library, then save your `.sb3` file. Reopen that file and choose the same game to continue. **R** also preserves battery RAM when restarting the game. Closing without returning to the library and saving the project may lose recent progress. Deleting a library entry also deletes its save.
 
-This is not a save-state feature. NES 2.0, MMC3 multicarts, other mappers, flash and EEPROM saves are not covered by this release. Converter v8 is unchanged.
+This is not a save-state feature. NES 2.0, MMC3 multicarts, other mappers, flash and EEPROM saves are not covered by this release. 
 
 ## Mapper and renderer changes carried forward from v14
 
@@ -45,6 +45,12 @@ Loader v14 adds 16 mapper IDs: 16, 18, 19, 21, 22, 23, 24, 25, 26, 37, 44, 45, 4
 0, 1, 2, 3, 4, 7, 9, 10, 11, 13, 15, 16, 18, 19, 21, 22, 23, 24, 25, 26, 30, 32, 33, 34, 37, 38, 44, 45, 46, 47, 58, 61, 65, 66, 69, 70, 71, 72, 73, 75, 76, 78, 79, 85, 87, 88, 89, 92, 93, 94, 97, 101, 107, 113, 133, 140, 145, 146, 152, 154, 177, 180, 184, 206, 232 and 241.
 
 v14 is also faster: the frame renderer no longer copies a 61,440-entry framebuffer every frame, background and sprite pixels are decoded with a byte-reversal table instead of per-pixel division, and unbanked CHR and program reads take a shorter path.
+
+## NES 2.0 board variants in v17
+
+Loader v17 and Converter v9 accept submappers 1 and 2 for UxROM (2), CNROM (3), AxROM (7) and Color Dreams (11). Submapper 1 writes the value from the CPU directly. Submapper 2 uses the bitwise AND of that value and the PRG ROM byte visible at the write address before the bank switch. Old iNES files and submapper 0 retain the previous behavior. There are still 66 mapper IDs; no size limits changed.
+
+The board behavior follows the [NES 2.0 submapper specification](https://www.nesdev.org/wiki/NES_2.0_submappers). Generated cartridges checked bank writes, AxROM mirroring, reset and header validation. No commercial games were tested.
 
 ## Cartridge support
 
@@ -58,4 +64,4 @@ Mapper 69 retains three Sunsoft 5B voices mixed with the four base NES audio cha
 
 The mapper tests use generated cartridges with recognizable data in each bank, CPU boot markers, and no game data. They verify boot, mapped reads, mapper writes, IRQ latches and reset in the stock Scratch VM and compiled TurboWarp. For v15, generated MMC1 and MMC3 cartridges were used to check battery save persistence through reset, library changes and saving and reopening the `.sb3`. Tests ran with the TurboWarp VM interpreter and compiler. A rendered synthetic test matched v14 pixel for pixel at the same frame. The two controller ports were checked for independent serial reads. Tests do not establish commercial compatibility, cycle accuracy, or mobile support. No commercial games were tested.
 
-The `.sb3` is the complete editable source. The v16 Scratch project JSON in the repository contains the same project data extracted for reading. No ROMs are included in either download.
+The `.sb3` is the complete editable source. The v17 Scratch project JSON in the repository contains the same project data extracted for reading. No ROMs are included in either download.
